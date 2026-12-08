@@ -56,6 +56,7 @@ chance(L) = min(15%, 0,3% × L)
 | `/sb performance` | состояние bounded-очереди хранения |
 | `/sb diagnose` | диагностика Secret Crafting |
 | `/sb admin give <player>` | зарегистрировать и выдать новый меч |
+| `/sb admin givemax <player>` | выдать зарегистрированный меч 50 уровня с 1 000 000 убийств |
 | `/sb admin recover <player>` | безопасно заменить потерянный меч новым UUID с сохранением прогресса |
 | `/sb admin setkills <count>` | установить счётчик |
 | `/sb admin setlevel <1..50>` | установить точный порог уровня |

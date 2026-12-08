@@ -66,11 +66,16 @@ public final class SoulbladeStorage implements AutoCloseable {
     }
 
     public CompletableFuture<BladeData> create(UUID blade, UUID creator, String creatorName) {
+        return create(blade, creator, creatorName, 0);
+    }
+
+    public CompletableFuture<BladeData> create(UUID blade, UUID creator, String creatorName, long initialKills) {
         return submit(() -> {
             long now = System.currentTimeMillis();
-            try (Connection c = dataSource.getConnection(); PreparedStatement p = c.prepareStatement("INSERT INTO blade_instances(blade_uuid,created_at,total_kills,status,data_version,revision,creator_uuid,creator_name,last_owner_uuid,last_owner_name,updated_at) VALUES(?,?,0,'ACTIVE',1,0,?,?,?,?,?)")) {
-                p.setString(1, blade.toString()); p.setLong(2, now); p.setString(3, creator.toString()); p.setString(4, creatorName);
-                p.setString(5, creator.toString()); p.setString(6, creatorName); p.setLong(7, now); p.executeUpdate();
+            long safeKills = Math.max(0, initialKills);
+            try (Connection c = dataSource.getConnection(); PreparedStatement p = c.prepareStatement("INSERT INTO blade_instances(blade_uuid,created_at,total_kills,status,data_version,revision,creator_uuid,creator_name,last_owner_uuid,last_owner_name,updated_at) VALUES(?,?,?,'ACTIVE',1,0,?,?,?,?,?)")) {
+                p.setString(1, blade.toString()); p.setLong(2, now); p.setLong(3, safeKills); p.setString(4, creator.toString()); p.setString(5, creatorName);
+                p.setString(6, creator.toString()); p.setString(7, creatorName); p.setLong(8, now); p.executeUpdate();
             }
             return getSync(blade).orElseThrow();
         });

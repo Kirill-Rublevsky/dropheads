@@ -38,15 +38,16 @@ public final class CombatManager implements Listener {
         if(!(e.getDamager() instanceof Player p)||!(e.getEntity() instanceof LivingEntity victim))return;
         ItemStack held=p.getInventory().getItemInMainHand(); Optional<UUID> id=items.bladeId(held); if(id.isEmpty()||!p.hasPermission("ovenquill.soulblade.use"))return;
         e.setDamage(0.5);
-        if(e.getFinalDamage()>=victim.getHealth()){
-            UUID victimId=victim.getUniqueId();LethalHit hit=new LethalHit(UUID.randomUUID(),id.get(),p.getUniqueId());lethal.put(victimId,hit);
-            Bukkit.getScheduler().runTaskLater(plugin,()->lethal.remove(victimId,hit),2L);
-        }
+        // EntityDeathEvent is fired synchronously from the direct damage call. Remembering the
+        // hit for one tick is more reliable than predicting lethality before all modifiers run.
+        UUID victimId=victim.getUniqueId();LethalHit hit=new LethalHit(UUID.randomUUID(),id.get(),p.getUniqueId());lethal.put(victimId,hit);
+        Bukkit.getScheduler().runTask(plugin,()->lethal.remove(victimId,hit));
     }
 
     @EventHandler(priority=EventPriority.HIGHEST)
     public void death(EntityDeathEvent e){
         LethalHit hit=lethal.remove(e.getEntity().getUniqueId()); if(hit==null)return;
+        if(!(e.getDamageSource().getDirectEntity() instanceof Player direct)||!direct.getUniqueId().equals(hit.attacker()))return;
         boolean fromEgg=spawnEggEntities.remove(e.getEntity().getUniqueId());
         if(fromEgg&&!plugin.getConfig().getBoolean("anti-farm.mobs.count-spawn-egg-mobs",false))return;
         if(e.getEntityType().name().equals("WITHER_SKELETON"))e.getDrops().removeIf(i->i.getType()==Material.WITHER_SKELETON_SKULL);
