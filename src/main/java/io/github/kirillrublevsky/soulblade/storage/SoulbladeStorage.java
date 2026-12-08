@@ -143,6 +143,15 @@ public final class SoulbladeStorage implements AutoCloseable {
         });
     }
 
+    public CompletableFuture<Boolean> markHeadDropped(UUID eventId) {
+        return submit(() -> {
+            try (Connection c = dataSource.getConnection(); PreparedStatement p = c.prepareStatement("UPDATE blade_kill_events SET head_dropped=TRUE WHERE event_id=? AND counted=TRUE")) {
+                p.setString(1, eventId.toString());
+                return p.executeUpdate() == 1;
+            }
+        });
+    }
+
     public CompletableFuture<Long> countBlades() { return submit(() -> { try(Connection c=dataSource.getConnection();Statement s=c.createStatement();ResultSet r=s.executeQuery("SELECT COUNT(*) FROM blade_instances")){r.next();return r.getLong(1);} }); }
 
     private BladeData read(ResultSet r) throws SQLException {

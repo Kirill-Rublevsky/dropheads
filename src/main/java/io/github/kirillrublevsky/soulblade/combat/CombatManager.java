@@ -1,5 +1,8 @@
 package io.github.kirillrublevsky.soulblade.combat;
 
+import io.github.kirillrublevsky.soulblade.api.event.SoulbladeHeadDropEvent;
+import io.github.kirillrublevsky.soulblade.api.event.SoulbladeKillEvent;
+import io.github.kirillrublevsky.soulblade.api.event.SoulbladeLevelUpEvent;
 import io.github.kirillrublevsky.soulblade.head.MobHeadRegistry;
 import io.github.kirillrublevsky.soulblade.item.SoulbladeItemFactory;
 import io.github.kirillrublevsky.soulblade.level.LevelingManager;
@@ -52,22 +55,31 @@ public final class CombatManager implements Listener {
         storage.get(hit.blade()).thenCompose(beforeOpt->{
             if(beforeOpt.isEmpty())return java.util.concurrent.CompletableFuture.failedFuture(new IllegalStateException("Unregistered blade"));
             var before=beforeOpt.get(); int oldLevel=leveling.level(before.kills()); boolean drop=ThreadLocalRandom.current().nextDouble(100.0)<leveling.headChancePercent(oldLevel);
-            return storage.countKill(hit.eventId(),hit.blade(),victim,e.getEntityType().name(),player,cooldown,drop).thenApply(result->Map.entry(result,drop));
+            return storage.countKill(hit.eventId(),hit.blade(),victim,e.getEntityType().name(),player,cooldown,false).thenApply(result->Map.entry(result,drop));
         }).whenComplete((pair,error)->Bukkit.getScheduler().runTask(plugin,()->{
             if(error!=null){plugin.getLogger().warning("Kill not committed: "+error.getMessage());return;}
             var result=pair.getKey(); if(!result.counted())return;
             ItemStack current=attacker.getInventory().getItemInMainHand(); if(items.bladeId(current).filter(hit.blade()::equals).isPresent())items.update(current,result.blade().kills());
             int newLevel=leveling.level(result.blade().kills()); int oldLevel=leveling.level(result.blade().kills()-1);
-            if(newLevel>oldLevel){attacker.playSound(attacker.getLocation(),Sound.ENTITY_PLAYER_LEVELUP,1,1);attacker.getWorld().spawnParticle(Particle.HAPPY_VILLAGER,attacker.getLocation().add(0,1,0),24);}
-            if(pair.getValue())createHead(e,attacker);
+            plugin.getServer().getPluginManager().callEvent(new SoulbladeKillEvent(attacker,e.getEntity(),hit.blade(),result.blade().kills(),newLevel));
+            if(newLevel>oldLevel){
+                attacker.playSound(attacker.getLocation(),Sound.ENTITY_PLAYER_LEVELUP,1,1);attacker.getWorld().spawnParticle(Particle.HAPPY_VILLAGER,attacker.getLocation().add(0,1,0),24);
+                plugin.getServer().getPluginManager().callEvent(new SoulbladeLevelUpEvent(attacker,hit.blade(),oldLevel,newLevel,result.blade().kills()));
+            }
+            if(pair.getValue()&&createHead(e,attacker,hit.blade()))storage.markHeadDropped(hit.eventId()).exceptionally(markError->{plugin.getLogger().warning("Head audit update failed: "+markError.getMessage());return false;});
         }));
     }
 
-    private void createHead(EntityDeathEvent e,Player attacker){
+    private boolean createHead(EntityDeathEvent e,Player attacker,UUID bladeId){
         ItemStack head=null;
         if(e.getEntity() instanceof Player victim){head=new ItemStack(Material.PLAYER_HEAD);var meta=(org.bukkit.inventory.meta.SkullMeta)head.getItemMeta();meta.setOwningPlayer(victim);head.setItemMeta(meta);}
         else if(!e.getEntityType().name().equals("WITHER_SKELETON"))head=heads.get(e.getEntityType()).orElse(null);
-        if(head!=null)e.getEntity().getWorld().dropItemNaturally(e.getEntity().getLocation(),head);
+        if(head==null)return false;
+        SoulbladeHeadDropEvent event=new SoulbladeHeadDropEvent(attacker,e.getEntity(),bladeId,head);
+        plugin.getServer().getPluginManager().callEvent(event);
+        if(event.isCancelled()||event.getHead()==null||event.getHead().isEmpty())return false;
+        e.getEntity().getWorld().dropItemNaturally(e.getEntity().getLocation(),event.getHead());
+        return true;
     }
 
     @EventHandler public void spawned(CreatureSpawnEvent e){String reason=e.getSpawnReason().name();if(reason.contains("EGG"))spawnEggEntities.add(e.getEntity().getUniqueId());}

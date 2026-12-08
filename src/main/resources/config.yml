@@ -46,6 +46,16 @@ effects:
     kills-per-particle: 25000
     max-particles: 40
     view-distance-blocks: 32
+    sounds:
+      enabled: true
+      interval-ticks: 100
+      chance: 0.20
+      volume: 0.22
+      pitch: 0.75
+    million-aura:
+      enabled: true
+      interval-ticks: 40
+      ring-particles: 12
 history:
   owner-change-cooldown-seconds: 60
 backups:
