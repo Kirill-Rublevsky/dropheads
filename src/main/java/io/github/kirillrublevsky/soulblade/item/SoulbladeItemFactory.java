@@ -24,7 +24,7 @@ import java.util.UUID;
 
 public final class SoulbladeItemFactory {
     public static final int DATA_VERSION = 1;
-    private final NamespacedKey typeKey, idKey, versionKey, signatureKey;
+    private final NamespacedKey typeKey, idKey, versionKey, signatureKey, cachedKillsKey;
     private final NamespacedKey damageModifierKey;
     private final ItemSigner signer;
     private final LevelingManager leveling;
@@ -36,6 +36,7 @@ public final class SoulbladeItemFactory {
         idKey = new NamespacedKey(plugin, "blade_uuid");
         versionKey = new NamespacedKey(plugin, "data_version");
         signatureKey = new NamespacedKey(plugin, "signature");
+        cachedKillsKey = new NamespacedKey(plugin, "cached_kills");
         damageModifierKey = new NamespacedKey(plugin, "soulblade_damage");
     }
 
@@ -54,6 +55,7 @@ public final class SoulbladeItemFactory {
         ItemStack item = new ItemStack(Material.NETHERITE_SWORD);
         ItemMeta meta = item.getItemMeta();
         writeIdentity(meta.getPersistentDataContainer(), "SOULBLADE", id);
+        meta.getPersistentDataContainer().set(cachedKillsKey, PersistentDataType.LONG, Math.max(0, kills));
         meta.setUnbreakable(true);
         meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES, ItemFlag.HIDE_UNBREAKABLE, ItemFlag.HIDE_ENCHANTS);
         meta.removeAttributeModifier(Attribute.ATTACK_DAMAGE);
@@ -69,6 +71,7 @@ public final class SoulbladeItemFactory {
         ItemMeta meta = item.getItemMeta();
         meta.setUnbreakable(true);
         for (var enchantment : List.copyOf(meta.getEnchants().keySet())) meta.removeEnchant(enchantment);
+        meta.getPersistentDataContainer().set(cachedKillsKey, PersistentDataType.LONG, Math.max(0, kills));
         applyDisplay(meta, kills);
         item.setItemMeta(meta);
     }
@@ -101,6 +104,13 @@ public final class SoulbladeItemFactory {
     public boolean isAuthenticHeart(ItemStack item) { return validate(item, "SOUL_HEART").isPresent(); }
     public boolean isAuthenticBlade(ItemStack item) { return validate(item, "SOULBLADE").isPresent(); }
     public Optional<UUID> bladeId(ItemStack item) { return validate(item, "SOULBLADE"); }
+
+    /** Display-only cache. The database remains authoritative for gameplay progress. */
+    public long cachedKills(ItemStack item) {
+        if (!isAuthenticBlade(item)) return 0;
+        Long value = item.getItemMeta().getPersistentDataContainer().get(cachedKillsKey, PersistentDataType.LONG);
+        return value == null ? 0 : Math.max(0, value);
+    }
 
     private Optional<UUID> validate(ItemStack item, String expectedType) {
         if (item == null || !item.hasItemMeta()) return Optional.empty();

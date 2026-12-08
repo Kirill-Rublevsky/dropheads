@@ -40,6 +40,12 @@ effects:
   level-up-sound: true
   level-up-particles: true
   level-up-actionbar: true
+  held-souls:
+    enabled: true
+    interval-ticks: 10
+    kills-per-particle: 25000
+    max-particles: 40
+    view-distance-blocks: 32
 history:
   owner-change-cooldown-seconds: 60
 backups:
