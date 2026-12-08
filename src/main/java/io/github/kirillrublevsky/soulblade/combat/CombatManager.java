@@ -7,6 +7,8 @@ import io.github.kirillrublevsky.soulblade.head.MobHeadRegistry;
 import io.github.kirillrublevsky.soulblade.item.SoulbladeItemFactory;
 import io.github.kirillrublevsky.soulblade.level.LevelingManager;
 import io.github.kirillrublevsky.soulblade.storage.SoulbladeStorage;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.TextColor;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.Particle;
@@ -56,21 +58,19 @@ public final class CombatManager implements Listener {
         if(e.getEntityType().name().equals("WITHER_SKELETON"))e.getDrops().removeIf(i->i.getType()==Material.WITHER_SKELETON_SKULL);
         Player attacker=Bukkit.getPlayer(hit.attacker()); if(attacker==null)return;
         boolean player=e.getEntity() instanceof Player; UUID victim=e.getEntity().getUniqueId();
-        storage.get(hit.blade()).thenCompose(beforeOpt->{
-            if(beforeOpt.isEmpty())return java.util.concurrent.CompletableFuture.failedFuture(new IllegalStateException("Unregistered blade"));
-            var before=beforeOpt.get(); int oldLevel=leveling.level(before.kills()); boolean drop=ThreadLocalRandom.current().nextDouble(100.0)<leveling.headChancePercent(oldLevel);
-            return storage.countKill(hit.eventId(),hit.blade(),victim,e.getEntityType().name(),player,cooldown,false).thenApply(result->Map.entry(result,drop));
-        }).whenComplete((pair,error)->Bukkit.getScheduler().runTask(plugin,()->{
+        storage.countKill(hit.eventId(),hit.blade(),victim,e.getEntityType().name(),player,cooldown,false).whenComplete((result,error)->Bukkit.getScheduler().runTask(plugin,()->{
             if(error!=null){plugin.getLogger().warning("Kill not committed: "+error.getMessage());return;}
-            var result=pair.getKey(); if(!result.counted())return;
+            if(!result.counted())return;
             updateBladeInInventory(attacker,hit.blade(),result.blade().kills());
+            attacker.sendActionBar(Component.text("Поглощено душ: "+result.blade().kills(),TextColor.color(0xA8E6CF)));
             int newLevel=leveling.level(result.blade().kills()); int oldLevel=leveling.level(result.blade().kills()-1);
             plugin.getServer().getPluginManager().callEvent(new SoulbladeKillEvent(attacker,e.getEntity(),hit.blade(),result.blade().kills(),newLevel));
             if(newLevel>oldLevel){
                 attacker.playSound(attacker.getLocation(),Sound.ENTITY_PLAYER_LEVELUP,1,1);attacker.getWorld().spawnParticle(Particle.HAPPY_VILLAGER,attacker.getLocation().add(0,1,0),24);
                 plugin.getServer().getPluginManager().callEvent(new SoulbladeLevelUpEvent(attacker,hit.blade(),oldLevel,newLevel,result.blade().kills()));
             }
-            if(pair.getValue()&&createHead(e,attacker,hit.blade()))storage.markHeadDropped(hit.eventId()).exceptionally(markError->{plugin.getLogger().warning("Head audit update failed: "+markError.getMessage());return false;});
+            boolean drop=ThreadLocalRandom.current().nextDouble(100.0)<leveling.headChancePercent(oldLevel);
+            if(drop&&createHead(e,attacker,hit.blade()))storage.markHeadDropped(hit.eventId()).exceptionally(markError->{plugin.getLogger().warning("Head audit update failed: "+markError.getMessage());return false;});
         }));
     }
 
