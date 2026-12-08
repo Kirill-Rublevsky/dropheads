@@ -47,7 +47,6 @@ public final class CombatManager implements Listener {
     @EventHandler(priority=EventPriority.HIGHEST)
     public void death(EntityDeathEvent e){
         LethalHit hit=lethal.remove(e.getEntity().getUniqueId()); if(hit==null)return;
-        if(!(e.getDamageSource().getDirectEntity() instanceof Player direct)||!direct.getUniqueId().equals(hit.attacker()))return;
         boolean fromEgg=spawnEggEntities.remove(e.getEntity().getUniqueId());
         if(fromEgg&&!plugin.getConfig().getBoolean("anti-farm.mobs.count-spawn-egg-mobs",false))return;
         if(e.getEntityType().name().equals("WITHER_SKELETON"))e.getDrops().removeIf(i->i.getType()==Material.WITHER_SKELETON_SKULL);
@@ -60,7 +59,7 @@ public final class CombatManager implements Listener {
         }).whenComplete((pair,error)->Bukkit.getScheduler().runTask(plugin,()->{
             if(error!=null){plugin.getLogger().warning("Kill not committed: "+error.getMessage());return;}
             var result=pair.getKey(); if(!result.counted())return;
-            ItemStack current=attacker.getInventory().getItemInMainHand(); if(items.bladeId(current).filter(hit.blade()::equals).isPresent())items.update(current,result.blade().kills());
+            updateBladeInInventory(attacker,hit.blade(),result.blade().kills());
             int newLevel=leveling.level(result.blade().kills()); int oldLevel=leveling.level(result.blade().kills()-1);
             plugin.getServer().getPluginManager().callEvent(new SoulbladeKillEvent(attacker,e.getEntity(),hit.blade(),result.blade().kills(),newLevel));
             if(newLevel>oldLevel){
@@ -69,6 +68,18 @@ public final class CombatManager implements Listener {
             }
             if(pair.getValue()&&createHead(e,attacker,hit.blade()))storage.markHeadDropped(hit.eventId()).exceptionally(markError->{plugin.getLogger().warning("Head audit update failed: "+markError.getMessage());return false;});
         }));
+    }
+
+    private void updateBladeInInventory(Player player,UUID bladeId,long kills){
+        ItemStack[] contents=player.getInventory().getContents();
+        for(int slot=0;slot<contents.length;slot++){
+            ItemStack item=contents[slot];
+            if(item==null||item.getType()!=Material.NETHERITE_SWORD)continue;
+            if(items.bladeId(item).filter(bladeId::equals).isEmpty())continue;
+            items.update(item,kills);
+            player.getInventory().setItem(slot,item);
+            return;
+        }
     }
 
     private boolean createHead(EntityDeathEvent e,Player attacker,UUID bladeId){

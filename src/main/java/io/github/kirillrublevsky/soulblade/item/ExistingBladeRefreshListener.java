@@ -46,14 +46,19 @@ public final class ExistingBladeRefreshListener implements Listener {
         ItemStack item = event.getItem().getItemStack();
         if (item.getType() == org.bukkit.Material.NETHERITE_SWORD) {
             items.refreshExisting(item);
-            if (event.getEntity() instanceof Player player) recordOwner(item, player);
+            if (event.getEntity() instanceof Player player) {
+                recordOwner(item, player);
+                Bukkit.getScheduler().runTask(plugin, () -> refreshPlayer(player));
+            }
         }
     }
 
     private void refreshPlayer(Player player) {
-        for (ItemStack item : player.getInventory().getContents()) {
+        ItemStack[] contents = player.getInventory().getContents();
+        for (int slot = 0; slot < contents.length; slot++) {
+            ItemStack item = contents[slot];
             if (item != null && item.getType() == org.bukkit.Material.NETHERITE_SWORD) {
-                items.refreshExisting(item); recordOwner(item, player);
+                items.refreshExisting(item); recordOwner(item, player); syncFromStorage(player.getInventory(), slot);
             }
         }
     }
@@ -64,8 +69,26 @@ public final class ExistingBladeRefreshListener implements Listener {
     }
 
     private void refresh(Inventory inventory) {
-        for (ItemStack item : inventory.getContents()) {
-            if (item != null && item.getType() == org.bukkit.Material.NETHERITE_SWORD) items.refreshExisting(item);
+        ItemStack[] contents = inventory.getContents();
+        for (int slot = 0; slot < contents.length; slot++) {
+            ItemStack item = contents[slot];
+            if (item != null && item.getType() == org.bukkit.Material.NETHERITE_SWORD) {
+                items.refreshExisting(item); syncFromStorage(inventory, slot);
+            }
         }
+    }
+
+    private void syncFromStorage(Inventory inventory, int slot) {
+        ItemStack initial = inventory.getItem(slot);
+        var id = items.bladeId(initial);
+        if (id.isEmpty()) return;
+        storage.get(id.get()).whenComplete((data, error) -> Bukkit.getScheduler().runTask(plugin, () -> {
+            if (error != null) { plugin.getLogger().warning("Failed to synchronize blade lore: " + error.getMessage()); return; }
+            if (data.isEmpty() || !"ACTIVE".equals(data.get().status())) return;
+            ItemStack current = inventory.getItem(slot);
+            if (items.bladeId(current).filter(id.get()::equals).isEmpty()) return;
+            items.update(current, data.get().kills());
+            inventory.setItem(slot, current);
+        }));
     }
 }
