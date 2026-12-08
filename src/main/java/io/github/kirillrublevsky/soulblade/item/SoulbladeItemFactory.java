@@ -1,6 +1,7 @@
 package io.github.kirillrublevsky.soulblade.item;
 
 import io.github.kirillrublevsky.soulblade.level.LevelingManager;
+import io.github.kirillrublevsky.soulblade.level.BladeTitles;
 import io.github.kirillrublevsky.soulblade.security.ItemSigner;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextColor;
@@ -18,6 +19,8 @@ import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.Plugin;
 
 import java.util.List;
+import java.text.NumberFormat;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.UUID;
@@ -81,17 +84,43 @@ public final class SoulbladeItemFactory {
         meta.displayName(line("✦ Клинок душ", 0xA8E6CF));
         var lore = new java.util.ArrayList<Component>();
         lore.add(Component.empty());
+        lore.add(line("✦  ЛЕГЕНДАРНЫЙ АРТЕФАКТ  ✦", 0xC8A2FF));
+        lore.add(line("Души павших пробуждают его силу.", 0x789E90));
+        lore.add(Component.empty());
         lore.add(line("Уровень  ", 0x789E90).append(line(level + "/50", 0xF5F5F5)));
+        lore.add(line("Титул  ", 0x789E90).append(line(BladeTitles.title(kills), titleColor(kills))));
+        lore.add(line("Поглощено душ  ", 0x789E90).append(line(NumberFormat.getIntegerInstance(Locale.forLanguageTag("ru-RU")).format(kills), 0xA8E6CF)));
+        lore.add(Component.empty());
         lore.add(line("⟦ ", 0x315C4B)
             .append(Component.text("SOULBOUND", TextColor.color(0xC8A2FF))
                 .decoration(TextDecoration.ITALIC, false)
                 .decoration(TextDecoration.OBFUSCATED, true))
             .append(line(" ⟧", 0x315C4B)));
+        lore.add(Component.empty());
+        lore.add(line("Урон  ", 0x789E90).append(line("0.5 HP", 0xF5F5F5))
+            .append(line("   •   Прочность  ", 0x557A6B)).append(line("∞", 0xA8E6CF)));
+        lore.add(line("Клинок отвергает любые зачарования.", 0x557A6B));
+        if (level == 50) lore.add(line("✦ Душа клинка пробуждена полностью ✦", 0xC8A2FF));
         meta.lore(lore);
     }
 
     private Component line(String text, int color) {
         return Component.text(text, TextColor.color(color)).decoration(TextDecoration.ITALIC, false);
+    }
+
+    private int titleColor(long kills) {
+        if (kills >= 1_000_000L) return 0xE6B8FF;
+        if (kills >= 500_000L) return 0xC8A2FF;
+        if (kills >= 100_000L) return 0xA8E6CF;
+        if (kills >= 10_000L) return 0xB7DBE4;
+        return 0x789E90;
+    }
+
+    public boolean refreshExisting(ItemStack item) {
+        OptionalLong kills = cachedKillsIfAuthentic(item);
+        if (kills.isEmpty()) return false;
+        update(item, kills.getAsLong());
+        return true;
     }
 
 

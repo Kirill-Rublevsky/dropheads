@@ -8,6 +8,7 @@ import io.github.kirillrublevsky.soulblade.crafting.SecretCraftingManager;
 import io.github.kirillrublevsky.soulblade.effect.HeldSoulEffectManager;
 import io.github.kirillrublevsky.soulblade.head.MobHeadRegistry;
 import io.github.kirillrublevsky.soulblade.item.SoulbladeItemFactory;
+import io.github.kirillrublevsky.soulblade.item.ExistingBladeRefreshListener;
 import io.github.kirillrublevsky.soulblade.level.LevelingManager;
 import io.github.kirillrublevsky.soulblade.protection.ItemProtectionListener;
 import io.github.kirillrublevsky.soulblade.security.ItemSigner;
@@ -29,6 +30,7 @@ public final class SoulbladePlugin extends JavaPlugin {
             getServer().getServicesManager().register(SoulbladeApi.class,new SoulbladeApiImpl(items,leveling,storage),this,ServicePriority.Normal);
             SecretCraftingManager crafting=new SecretCraftingManager(this,items,storage);
             getServer().getPluginManager().registerEvents(crafting,this);getServer().getPluginManager().registerEvents(new CombatManager(this,items,storage,leveling,heads),this);getServer().getPluginManager().registerEvents(new ItemProtectionListener(items),this);
+            ExistingBladeRefreshListener refreshListener=new ExistingBladeRefreshListener(this,items);getServer().getPluginManager().registerEvents(refreshListener,this);refreshListener.refreshOnlinePlayers();
             heldSoulEffects=new HeldSoulEffectManager(this,items);heldSoulEffects.start();
             SoulbladeCommand handler=new SoulbladeCommand(this,items,storage,leveling,crafting);PluginCommand command=getCommand("soulblade");if(command==null)throw new IllegalStateException("Command missing");command.setExecutor(handler);command.setTabCompleter(handler);
             getLogger().info("OVENQUILL Soulblade enabled for Paper/Purpur 26.2");
