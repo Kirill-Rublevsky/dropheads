@@ -10,6 +10,8 @@ import java.nio.file.Path;
 import java.sql.*;
 import java.time.Instant;
 import java.util.Optional;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicLong;
@@ -153,6 +155,65 @@ public final class SoulbladeStorage implements AutoCloseable {
     }
 
     public CompletableFuture<Long> countBlades() { return submit(() -> { try(Connection c=dataSource.getConnection();Statement s=c.createStatement();ResultSet r=s.executeQuery("SELECT COUNT(*) FROM blade_instances")){r.next();return r.getLong(1);} }); }
+
+    public CompletableFuture<List<BladeData>> findActiveByOwnerName(String playerName) {
+        return submit(() -> {
+            List<BladeData> matches = new ArrayList<>();
+            String sql = "SELECT * FROM blade_instances WHERE status='ACTIVE' AND LOWER(last_owner_name)=LOWER(?) ORDER BY updated_at DESC";
+            try (Connection c = dataSource.getConnection(); PreparedStatement p = c.prepareStatement(sql)) {
+                p.setString(1, playerName);
+                try (ResultSet r = p.executeQuery()) { while (r.next()) matches.add(read(r)); }
+            }
+            return List.copyOf(matches);
+        });
+    }
+
+    public CompletableFuture<Boolean> confirmOwner(UUID blade, UUID owner, String ownerName) {
+        return submit(() -> {
+            long now = System.currentTimeMillis();
+            try (Connection c = dataSource.getConnection()) {
+                c.setAutoCommit(false);
+                try (PreparedStatement p = c.prepareStatement("UPDATE blade_instances SET last_owner_uuid=?,last_owner_name=?,updated_at=? WHERE blade_uuid=? AND status='ACTIVE' AND (last_owner_uuid IS NULL OR last_owner_uuid<>?)")) {
+                    p.setString(1, owner.toString()); p.setString(2, ownerName); p.setLong(3, now); p.setString(4, blade.toString()); p.setString(5, owner.toString());
+                    boolean changed = p.executeUpdate() == 1;
+                    if (changed) {
+                        try (PreparedStatement h = c.prepareStatement("INSERT INTO blade_owner_history(event_id,blade_uuid,owner_uuid,owner_name,occurred_at) VALUES(?,?,?,?,?)")) {
+                            h.setString(1, UUID.randomUUID().toString()); h.setString(2, blade.toString()); h.setString(3, owner.toString()); h.setString(4, ownerName); h.setLong(5, now); h.executeUpdate();
+                        }
+                    }
+                    c.commit(); return changed;
+                } catch (Exception e) { c.rollback(); throw e; } finally { c.setAutoCommit(true); }
+            }
+        });
+    }
+
+    /** Atomically retires the lost UUID and creates a replacement with identical progress. */
+    public CompletableFuture<BladeData> recover(UUID oldBlade, UUID newBlade, UUID owner, String ownerName, UUID actor) {
+        return submit(() -> {
+            try (Connection c = dataSource.getConnection()) {
+                c.setAutoCommit(false);
+                try {
+                    Optional<BladeData> oldOptional = getSync(c, oldBlade);
+                    if (oldOptional.isEmpty() || !"ACTIVE".equals(oldOptional.get().status())) throw new SQLException("Blade is missing or no longer active");
+                    BladeData old = oldOptional.get(); long now = System.currentTimeMillis();
+                    try (PreparedStatement p = c.prepareStatement("UPDATE blade_instances SET status='RECOVERED',revision=revision+1,updated_at=? WHERE blade_uuid=? AND status='ACTIVE'")) {
+                        p.setLong(1, now); p.setString(2, oldBlade.toString());
+                        if (p.executeUpdate() != 1) throw new SQLException("Concurrent recovery conflict");
+                    }
+                    try (PreparedStatement p = c.prepareStatement("INSERT INTO blade_instances(blade_uuid,created_at,total_kills,status,data_version,revision,creator_uuid,creator_name,last_owner_uuid,last_owner_name,updated_at) VALUES(?,?,?,'ACTIVE',1,?,?,?,?,?,?)")) {
+                        p.setString(1, newBlade.toString()); p.setLong(2, old.createdAt().toEpochMilli()); p.setLong(3, old.kills());
+                        p.setLong(4, old.revision()+1); p.setString(5, old.creator()==null?null:old.creator().toString()); p.setString(6, old.creatorName());
+                        p.setString(7, owner.toString()); p.setString(8, ownerName); p.setLong(9, now); p.executeUpdate();
+                    }
+                    try (PreparedStatement p = c.prepareStatement("INSERT INTO admin_audit(audit_id,actor_uuid,action,blade_uuid,previous_value,new_value,timestamp) VALUES(?,?,?,?,?,?,?)")) {
+                        p.setString(1, UUID.randomUUID().toString()); p.setString(2, actor==null?null:actor.toString()); p.setString(3, "RECOVER_BY_NAME");
+                        p.setString(4, newBlade.toString()); p.setString(5, oldBlade.toString()); p.setString(6, "owner="+ownerName+",kills="+old.kills()); p.setLong(7, now); p.executeUpdate();
+                    }
+                    BladeData recovered = getSync(c, newBlade).orElseThrow(); c.commit(); return recovered;
+                } catch (Exception e) { c.rollback(); throw e; } finally { c.setAutoCommit(true); }
+            }
+        });
+    }
 
     private BladeData read(ResultSet r) throws SQLException {
         return new BladeData(UUID.fromString(r.getString("blade_uuid")), r.getLong("total_kills"), r.getLong("revision"),
