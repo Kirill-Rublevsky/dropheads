@@ -42,20 +42,20 @@ effects:
   level-up-actionbar: true
   held-souls:
     enabled: true
-    interval-ticks: 10
-    kills-per-particle: 25000
-    max-particles: 40
-    view-distance-blocks: 32
+    interval-ticks: 20
+    kills-per-particle: 100000
+    max-particles: 12
+    view-distance-blocks: 24
     sounds:
       enabled: true
-      interval-ticks: 100
-      chance: 0.20
+      interval-ticks: 160
+      chance: 0.15
       volume: 0.22
       pitch: 0.75
     million-aura:
       enabled: true
-      interval-ticks: 40
-      ring-particles: 12
+      interval-ticks: 60
+      ring-particles: 8
 history:
   owner-change-cooldown-seconds: 60
 backups:

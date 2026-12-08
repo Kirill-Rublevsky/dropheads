@@ -2,6 +2,7 @@ package io.github.kirillrublevsky.soulblade.effect;
 
 import io.github.kirillrublevsky.soulblade.item.SoulbladeItemFactory;
 import org.bukkit.Location;
+import org.bukkit.Material;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.configuration.file.FileConfiguration;
@@ -17,7 +18,7 @@ public final class HeldSoulEffectManager implements AutoCloseable {
     private final Plugin plugin;
     private final SoulbladeItemFactory items;
     private BukkitTask task;
-    private int runeFrame;
+    private int auraFrame;
     private long intervalTicks;
     private long soundElapsed;
     private long auraElapsed;
@@ -48,21 +49,21 @@ public final class HeldSoulEffectManager implements AutoCloseable {
 
         for (Player holder : plugin.getServer().getOnlinePlayers()) {
             ItemStack held = holder.getInventory().getItemInMainHand();
-            if (!items.isAuthenticBlade(held)) continue; // Fast path for every ordinary item.
-
-            items.animateRunes(held, runeFrame);
-            int amount = particleCount(items.cachedKills(held), step, maximum);
+            if (held.getType() != Material.NETHERITE_SWORD) continue; // Allocation-free fast path for ordinary items.
+            var cachedKills = items.cachedKillsIfAuthentic(held);
+            if (cachedKills.isEmpty()) continue;
+            long kills = cachedKills.getAsLong();
+            int amount = particleCount(kills, step, maximum);
             Location origin = handLocation(holder);
             for (Player viewer : holder.getWorld().getNearbyPlayers(origin, viewDistance)) {
                 viewer.spawnParticle(Particle.SOUL, origin, amount, 0.14, 0.20, 0.14, 0.012);
             }
-            long kills = items.cachedKills(held);
             if (soundCycle) playSoulSound(holder, config);
             if (auraCycle && kills >= 1_000_000L) spawnMillionAura(holder, viewDistance, config);
         }
         if (soundCycle) soundElapsed = 0;
         if (auraCycle) auraElapsed = 0;
-        runeFrame = (runeFrame + 1) % 7;
+        auraFrame = (auraFrame + 1) % 360;
     }
 
     private void playSoulSound(Player holder, FileConfiguration config) {
@@ -80,7 +81,7 @@ public final class HeldSoulEffectManager implements AutoCloseable {
         Location center = holder.getLocation().add(0, 0.18, 0);
         for (Player viewer : holder.getWorld().getNearbyPlayers(center, viewDistance)) {
             for (int i = 0; i < points; i++) {
-                double angle = Math.PI * 2 * i / points + runeFrame * 0.14;
+                double angle = Math.PI * 2 * i / points + auraFrame * 0.14;
                 Location point = center.clone().add(Math.cos(angle) * 0.72, 0.12 + Math.sin(angle * 2) * 0.10, Math.sin(angle) * 0.72);
                 viewer.spawnParticle(Particle.SOUL_FIRE_FLAME, point, 1, 0, 0, 0, 0);
             }

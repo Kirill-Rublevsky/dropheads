@@ -1,7 +1,6 @@
 package io.github.kirillrublevsky.soulblade.item;
 
 import io.github.kirillrublevsky.soulblade.level.LevelingManager;
-import io.github.kirillrublevsky.soulblade.level.BladeTitles;
 import io.github.kirillrublevsky.soulblade.security.ItemSigner;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextColor;
@@ -18,16 +17,13 @@ import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.Plugin;
 
-import java.text.NumberFormat;
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.UUID;
 
 public final class SoulbladeItemFactory {
     public static final int DATA_VERSION = 1;
-    private static final String[] RUNES = {"✦", "◈", "❖", "✧", "◇", "✺", "✶"};
-    private static final int[] RUNE_COLORS = {0xA8E6CF, 0xB7DBE4, 0xC8A2FF, 0xE6B8FF, 0xF5F5F5, 0xC8A2FF, 0xA8E6CF};
     private final NamespacedKey typeKey, idKey, versionKey, signatureKey, cachedKillsKey;
     private final NamespacedKey damageModifierKey;
     private final ItemSigner signer;
@@ -65,7 +61,7 @@ public final class SoulbladeItemFactory {
         meta.removeAttributeModifier(Attribute.ATTACK_DAMAGE);
         meta.addAttributeModifier(Attribute.ATTACK_DAMAGE,
             new AttributeModifier(damageModifierKey, -0.5, AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.MAINHAND));
-        applyDisplay(meta, kills, 0);
+        applyDisplay(meta, kills);
         item.setItemMeta(meta);
         return item;
     }
@@ -76,61 +72,28 @@ public final class SoulbladeItemFactory {
         meta.setUnbreakable(true);
         for (var enchantment : List.copyOf(meta.getEnchants().keySet())) meta.removeEnchant(enchantment);
         meta.getPersistentDataContainer().set(cachedKillsKey, PersistentDataType.LONG, Math.max(0, kills));
-        applyDisplay(meta, kills, 0);
+        applyDisplay(meta, kills);
         item.setItemMeta(meta);
     }
 
-    public void animateRunes(ItemStack item, int frame) {
-        if (!isAuthenticBlade(item)) return;
-        ItemMeta meta = item.getItemMeta();
-        applyDisplay(meta, cachedKills(item), frame);
-        item.setItemMeta(meta);
-    }
-
-    private void applyDisplay(ItemMeta meta, long kills, int frame) {
+    private void applyDisplay(ItemMeta meta, long kills) {
         int level = leveling.level(kills);
-        NumberFormat numbers = NumberFormat.getIntegerInstance(Locale.forLanguageTag("ru-RU"));
         meta.displayName(line("✦ Клинок душ", 0xA8E6CF));
         var lore = new java.util.ArrayList<Component>();
         lore.add(Component.empty());
-        lore.add(line("✦  ЛЕГЕНДАРНЫЙ АРТЕФАКТ  ✦", 0xC8A2FF));
-        lore.add(line("Души павших пробуждают его силу.", 0x789E90));
-        lore.add(Component.empty());
-        lore.add(line("Уровень  ", 0x8A8A8A).append(line(level + "/50", 0xF5F5F5)));
-        lore.add(line("Титул  ", 0x8A8A8A).append(line(BladeTitles.title(kills), titleColor(kills))));
-        lore.add(line("Поглощено душ  ", 0x8A8A8A).append(line(numbers.format(kills), 0xA8E6CF)));
-        lore.add(Component.empty());
-        lore.add(animatedRunes(frame));
-        lore.add(Component.empty());
-        lore.add(line("Урон  ", 0x8A8A8A).append(line("0.5 HP", 0xF5F5F5))
-            .append(line("   •   Прочность  ", 0x5F756D)).append(line("∞", 0xA8E6CF)));
-        lore.add(line("Клинок отвергает любые зачарования.", 0x557A6B));
-        if (level == 50) lore.add(line("✦ Душа клинка пробуждена полностью ✦", 0xC8A2FF));
+        lore.add(line("Уровень  ", 0x789E90).append(line(level + "/50", 0xF5F5F5)));
+        lore.add(line("⟦ ", 0x315C4B)
+            .append(Component.text("SOULBOUND", TextColor.color(0xC8A2FF))
+                .decoration(TextDecoration.ITALIC, false)
+                .decoration(TextDecoration.OBFUSCATED, true))
+            .append(line(" ⟧", 0x315C4B)));
         meta.lore(lore);
-    }
-
-    private Component animatedRunes(int frame) {
-        Component result = Component.empty();
-        int offset = Math.floorMod(frame, RUNES.length);
-        for (int i = 0; i < RUNES.length; i++) {
-            int index = (i + offset) % RUNES.length;
-            if (i > 0) result = result.append(line("  ", 0x315C4B));
-            result = result.append(line(RUNES[index], RUNE_COLORS[(i + frame) % RUNE_COLORS.length]));
-        }
-        return result.decoration(TextDecoration.ITALIC, false);
     }
 
     private Component line(String text, int color) {
         return Component.text(text, TextColor.color(color)).decoration(TextDecoration.ITALIC, false);
     }
 
-    private int titleColor(long kills) {
-        if (kills >= 1_000_000L) return 0xE6B8FF;
-        if (kills >= 500_000L) return 0xC8A2FF;
-        if (kills >= 100_000L) return 0xA8E6CF;
-        if (kills >= 10_000L) return 0xB7DBE4;
-        return 0x789E90;
-    }
 
     private void writeIdentity(PersistentDataContainer pdc, String type, UUID id) {
         pdc.set(typeKey, PersistentDataType.STRING, type);
@@ -145,9 +108,13 @@ public final class SoulbladeItemFactory {
 
     /** Display-only cache. The database remains authoritative for gameplay progress. */
     public long cachedKills(ItemStack item) {
-        if (!isAuthenticBlade(item)) return 0;
+        return cachedKillsIfAuthentic(item).orElse(0);
+    }
+
+    public OptionalLong cachedKillsIfAuthentic(ItemStack item) {
+        if (!isAuthenticBlade(item)) return OptionalLong.empty();
         Long value = item.getItemMeta().getPersistentDataContainer().get(cachedKillsKey, PersistentDataType.LONG);
-        return value == null ? 0 : Math.max(0, value);
+        return OptionalLong.of(value == null ? 0 : Math.max(0, value));
     }
 
     private Optional<UUID> validate(ItemStack item, String expectedType) {
