@@ -14,6 +14,7 @@ public final class HeldSoulEffectManager implements AutoCloseable {
     private final Plugin plugin;
     private final SoulbladeItemFactory items;
     private BukkitTask task;
+    private int runeFrame;
 
     public HeldSoulEffectManager(Plugin plugin, SoulbladeItemFactory items) {
         this.plugin = plugin;
@@ -37,12 +38,14 @@ public final class HeldSoulEffectManager implements AutoCloseable {
             ItemStack held = holder.getInventory().getItemInMainHand();
             if (!items.isAuthenticBlade(held)) continue; // Fast path for every ordinary item.
 
+            items.animateRunes(held, runeFrame);
             int amount = particleCount(items.cachedKills(held), step, maximum);
             Location origin = handLocation(holder);
             for (Player viewer : holder.getWorld().getNearbyPlayers(origin, viewDistance)) {
                 viewer.spawnParticle(Particle.SOUL, origin, amount, 0.14, 0.20, 0.14, 0.012);
             }
         }
+        runeFrame = (runeFrame + 1) % 7;
     }
 
     private Location handLocation(Player player) {

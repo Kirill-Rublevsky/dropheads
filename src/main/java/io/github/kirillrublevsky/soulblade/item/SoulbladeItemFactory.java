@@ -4,6 +4,7 @@ import io.github.kirillrublevsky.soulblade.level.LevelingManager;
 import io.github.kirillrublevsky.soulblade.security.ItemSigner;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextColor;
+import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.attribute.Attribute;
@@ -24,6 +25,8 @@ import java.util.UUID;
 
 public final class SoulbladeItemFactory {
     public static final int DATA_VERSION = 1;
+    private static final String[] RUNES = {"✦", "◈", "❖", "✧", "◇", "✺", "✶"};
+    private static final int[] RUNE_COLORS = {0xA8E6CF, 0xB7DBE4, 0xC8A2FF, 0xE6B8FF, 0xF5F5F5, 0xC8A2FF, 0xA8E6CF};
     private final NamespacedKey typeKey, idKey, versionKey, signatureKey, cachedKillsKey;
     private final NamespacedKey damageModifierKey;
     private final ItemSigner signer;
@@ -61,7 +64,7 @@ public final class SoulbladeItemFactory {
         meta.removeAttributeModifier(Attribute.ATTACK_DAMAGE);
         meta.addAttributeModifier(Attribute.ATTACK_DAMAGE,
             new AttributeModifier(damageModifierKey, -0.5, AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.MAINHAND));
-        applyDisplay(meta, kills);
+        applyDisplay(meta, kills, 0);
         item.setItemMeta(meta);
         return item;
     }
@@ -72,26 +75,51 @@ public final class SoulbladeItemFactory {
         meta.setUnbreakable(true);
         for (var enchantment : List.copyOf(meta.getEnchants().keySet())) meta.removeEnchant(enchantment);
         meta.getPersistentDataContainer().set(cachedKillsKey, PersistentDataType.LONG, Math.max(0, kills));
-        applyDisplay(meta, kills);
+        applyDisplay(meta, kills, 0);
         item.setItemMeta(meta);
     }
 
-    private void applyDisplay(ItemMeta meta, long kills) {
+    public void animateRunes(ItemStack item, int frame) {
+        if (!isAuthenticBlade(item)) return;
+        ItemMeta meta = item.getItemMeta();
+        applyDisplay(meta, cachedKills(item), frame);
+        item.setItemMeta(meta);
+    }
+
+    private void applyDisplay(ItemMeta meta, long kills, int frame) {
         int level = leveling.level(kills);
         NumberFormat numbers = NumberFormat.getIntegerInstance(Locale.forLanguageTag("ru-RU"));
-        meta.displayName(Component.text("✦ Клинок душ", TextColor.color(0xA8E6CF)));
+        meta.displayName(line("✦ Клинок душ", 0xA8E6CF));
         var lore = new java.util.ArrayList<Component>();
-        lore.add(Component.text("OVENQUILL | ЛЕГЕНДАРНЫЙ АРТЕФАКТ", TextColor.color(0xC8A2FF)));
-        lore.add(Component.text("Уровень: " + level + "/50", TextColor.color(0xF5F5F5)));
-        lore.add(Component.text("Всего убийств: " + numbers.format(kills), TextColor.color(0xF5F5F5)));
-        if (level == 50) lore.add(Component.text("✦ МАКСИМАЛЬНЫЙ УРОВЕНЬ", TextColor.color(0xC8A2FF)));
-        else lore.add(Component.text("До следующего уровня: " + numbers.format(leveling.remaining(kills)), TextColor.color(0xF5F5F5)));
-        lore.add(Component.text("Шанс головы: " + String.format(Locale.US, "%.1f%%", leveling.headChancePercent(level)), TextColor.color(0xA8E6CF)));
-        lore.add(Component.text("Урон: 0.5 HP", TextColor.color(0xF5F5F5)));
-        lore.add(Component.text("Прочность: ∞", TextColor.color(0xF5F5F5)));
-        lore.add(Component.text("Зачарования недоступны", TextColor.color(0x315C4B)));
-        lore.add(Component.text("Души павших усиливают клинок.", TextColor.color(0xC8A2FF)));
+        lore.add(Component.empty());
+        lore.add(line("✦  ЛЕГЕНДАРНЫЙ АРТЕФАКТ  ✦", 0xC8A2FF));
+        lore.add(line("Души павших пробуждают его силу.", 0x789E90));
+        lore.add(Component.empty());
+        lore.add(line("Уровень  ", 0x8A8A8A).append(line(level + "/50", 0xF5F5F5)));
+        lore.add(line("Поглощено душ  ", 0x8A8A8A).append(line(numbers.format(kills), 0xA8E6CF)));
+        lore.add(Component.empty());
+        lore.add(animatedRunes(frame));
+        lore.add(Component.empty());
+        lore.add(line("Урон  ", 0x8A8A8A).append(line("0.5 HP", 0xF5F5F5))
+            .append(line("   •   Прочность  ", 0x5F756D)).append(line("∞", 0xA8E6CF)));
+        lore.add(line("Клинок отвергает любые зачарования.", 0x557A6B));
+        if (level == 50) lore.add(line("✦ Душа клинка пробуждена полностью ✦", 0xC8A2FF));
         meta.lore(lore);
+    }
+
+    private Component animatedRunes(int frame) {
+        Component result = Component.empty();
+        int offset = Math.floorMod(frame, RUNES.length);
+        for (int i = 0; i < RUNES.length; i++) {
+            int index = (i + offset) % RUNES.length;
+            if (i > 0) result = result.append(line("  ", 0x315C4B));
+            result = result.append(line(RUNES[index], RUNE_COLORS[(i + frame) % RUNE_COLORS.length]));
+        }
+        return result.decoration(TextDecoration.ITALIC, false);
+    }
+
+    private Component line(String text, int color) {
+        return Component.text(text, TextColor.color(color)).decoration(TextDecoration.ITALIC, false);
     }
 
     private void writeIdentity(PersistentDataContainer pdc, String type, UUID id) {
