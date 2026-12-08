@@ -16,8 +16,6 @@ heads:
 anti-farm:
   players:
     same-victim-cooldown-minutes: 30
-  mobs:
-    count-spawn-egg-mobs: false
 storage:
   type: SQLITE
   sqlite-file: soulblade.db

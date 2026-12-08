@@ -38,7 +38,7 @@ class CombatManagerIntegrationTest {
 
     @AfterEach void tearDown() { MockBukkit.unmock(); }
 
-    @Test void creditsTheAuthenticBladeHeldInMainHandWhenVictimDies() {
+    @Test void creditsAChickenRegardlessOfHowItWasSpawned() {
         UUID bladeId = UUID.randomUUID();
         ItemStack blade = items.createBlade(bladeId, 0);
         Player killer = MockBukkit.getMock().addPlayer();
@@ -51,7 +51,7 @@ class CombatManagerIntegrationTest {
 
         EntityDeathEvent death = mock(EntityDeathEvent.class);
         when(death.getEntity()).thenReturn(victim);
-        when(death.getEntityType()).thenReturn(EntityType.ZOMBIE);
+        when(death.getEntityType()).thenReturn(EntityType.CHICKEN);
 
         SoulbladeStorage storage = mock(SoulbladeStorage.class);
         when(storage.countKill(any(), any(), any(), anyString(), anyBoolean(), anyLong(), anyBoolean()))
@@ -61,7 +61,7 @@ class CombatManagerIntegrationTest {
         combat.death(death);
 
         ArgumentCaptor<UUID> creditedBlade = ArgumentCaptor.forClass(UUID.class);
-        verify(storage).countKill(any(), creditedBlade.capture(), eq(victimId), eq("ZOMBIE"), eq(false), anyLong(), eq(false));
+        verify(storage).countKill(any(), creditedBlade.capture(), eq(victimId), eq("CHICKEN"), eq(false), anyLong(), eq(false));
         assertEquals(bladeId, creditedBlade.getValue());
     }
 

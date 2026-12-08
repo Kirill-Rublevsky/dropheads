@@ -20,16 +20,15 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
-import org.bukkit.event.entity.CreatureSpawnEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
 
-import java.util.*;
+import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
 public final class CombatManager implements Listener {
     private final Plugin plugin; private final SoulbladeItemFactory items; private final SoulbladeStorage storage; private final LevelingManager leveling; private final MobHeadRegistry heads;
-    private final Set<UUID> spawnEggEntities=new HashSet<>();
     private final long cooldown;
     public CombatManager(Plugin plugin,SoulbladeItemFactory items,SoulbladeStorage storage,LevelingManager leveling,MobHeadRegistry heads){this.plugin=plugin;this.items=items;this.storage=storage;this.leveling=leveling;this.heads=heads;this.cooldown=plugin.getConfig().getLong("anti-farm.players.same-victim-cooldown-minutes",30)*60_000L;}
 
@@ -45,8 +44,6 @@ public final class CombatManager implements Listener {
         Player attacker=e.getEntity().getKiller();if(attacker==null)return;
         ItemStack held=attacker.getInventory().getItemInMainHand();Optional<UUID> bladeId=items.bladeId(held);if(bladeId.isEmpty())return;
         UUID eventId=UUID.randomUUID();
-        boolean fromEgg=spawnEggEntities.remove(e.getEntity().getUniqueId());
-        if(fromEgg&&!plugin.getConfig().getBoolean("anti-farm.mobs.count-spawn-egg-mobs",false))return;
         if(e.getEntityType().name().equals("WITHER_SKELETON"))e.getDrops().removeIf(i->i.getType()==Material.WITHER_SKELETON_SKULL);
         boolean player=e.getEntity() instanceof Player; UUID victim=e.getEntity().getUniqueId();
         storage.countKill(eventId,bladeId.get(),victim,e.getEntityType().name(),player,cooldown,false).whenComplete((result,error)->Bukkit.getScheduler().runTask(plugin,()->{
@@ -88,6 +85,4 @@ public final class CombatManager implements Listener {
         e.getEntity().getWorld().dropItemNaturally(e.getEntity().getLocation(),event.getHead());
         return true;
     }
-
-    @EventHandler public void spawned(CreatureSpawnEvent e){String reason=e.getSpawnReason().name();if(reason.contains("EGG"))spawnEggEntities.add(e.getEntity().getUniqueId());}
 }
