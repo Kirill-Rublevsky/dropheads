@@ -17,6 +17,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.entity.CreatureSpawnEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
@@ -46,7 +47,10 @@ public final class CombatManager implements Listener {
 
     @EventHandler(priority=EventPriority.HIGHEST)
     public void death(EntityDeathEvent e){
-        LethalHit hit=lethal.remove(e.getEntity().getUniqueId()); if(hit==null)return;
+        LethalHit resolved=lethal.remove(e.getEntity().getUniqueId());
+        if(resolved==null)resolved=resolveDirectFatalHit(e.getEntity());
+        if(resolved==null)return;
+        final LethalHit hit=resolved;
         boolean fromEgg=spawnEggEntities.remove(e.getEntity().getUniqueId());
         if(fromEgg&&!plugin.getConfig().getBoolean("anti-farm.mobs.count-spawn-egg-mobs",false))return;
         if(e.getEntityType().name().equals("WITHER_SKELETON"))e.getDrops().removeIf(i->i.getType()==Material.WITHER_SKELETON_SKULL);
@@ -68,6 +72,13 @@ public final class CombatManager implements Listener {
             }
             if(pair.getValue()&&createHead(e,attacker,hit.blade()))storage.markHeadDropped(hit.eventId()).exceptionally(markError->{plugin.getLogger().warning("Head audit update failed: "+markError.getMessage());return false;});
         }));
+    }
+
+    private LethalHit resolveDirectFatalHit(LivingEntity victim){
+        EntityDamageEvent last=victim.getLastDamageCause();
+        if(!(last instanceof EntityDamageByEntityEvent direct)||last.isCancelled()||!(direct.getDamager() instanceof Player player))return null;
+        Optional<UUID> blade=items.bladeId(player.getInventory().getItemInMainHand());
+        return blade.map(id->new LethalHit(UUID.randomUUID(),id,player.getUniqueId())).orElse(null);
     }
 
     private void updateBladeInInventory(Player player,UUID bladeId,long kills){

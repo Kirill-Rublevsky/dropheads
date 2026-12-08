@@ -9,6 +9,7 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryOpenEvent;
 import org.bukkit.event.entity.EntityPickupItemEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerItemHeldEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
@@ -33,6 +34,17 @@ public final class ExistingBladeRefreshListener implements Listener {
     public void onJoin(PlayerJoinEvent event) {
         // Run after inventory data has been fully attached to the player.
         Bukkit.getScheduler().runTask(plugin, () -> refreshPlayer(event.getPlayer()));
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onHeld(PlayerItemHeldEvent event) {
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            int slot = event.getNewSlot();
+            ItemStack item = event.getPlayer().getInventory().getItem(slot);
+            if (item != null && item.getType() == org.bukkit.Material.NETHERITE_SWORD) {
+                items.refreshExisting(item); syncFromStorage(event.getPlayer().getInventory(), slot);
+            }
+        });
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)

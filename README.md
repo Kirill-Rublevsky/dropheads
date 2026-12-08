@@ -14,7 +14,7 @@
 ## Быстрый старт
 
 1. Соберите проект командой `./gradlew clean test shadowJar` (`gradlew.bat` в Windows) либо возьмите готовый JAR из Releases/Artifacts.
-2. Поместите `build/libs/ovenquill-soulblade-1.0.0.jar` в `plugins/` backend-сервера.
+2. Поместите `build/libs/ovenquill-soulblade-1.1.0.jar` в `plugins/` backend-сервера, предварительно удалив старую версию JAR.
 3. Запустите сервер. Плагин создаст `config.yml`, `messages.yml`, `recipes.yml`, `mobs.yml` и случайный HMAC-секрет.
 4. Обязательно сохраните резервную копию `security.signing-secret`. Его смена делает ранее выданные предметы недействительными.
 5. Для сети Velocity переключите `storage.type` на `MARIADB` на каждом backend и укажите одну общую БД.

@@ -24,6 +24,7 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.UUID;
+import java.util.function.Function;
 
 public final class SoulbladeItemFactory {
     public static final int DATA_VERSION = 1;
@@ -33,14 +34,22 @@ public final class SoulbladeItemFactory {
     private final LevelingManager leveling;
 
     public SoulbladeItemFactory(Plugin plugin, ItemSigner signer, LevelingManager leveling) {
+        this(key -> new NamespacedKey(plugin, key), signer, leveling);
+    }
+
+    SoulbladeItemFactory(String namespace, ItemSigner signer, LevelingManager leveling) {
+        this(key -> new NamespacedKey(namespace, key), signer, leveling);
+    }
+
+    private SoulbladeItemFactory(Function<String, NamespacedKey> keys, ItemSigner signer, LevelingManager leveling) {
         this.signer = signer;
         this.leveling = leveling;
-        typeKey = new NamespacedKey(plugin, "item_type");
-        idKey = new NamespacedKey(plugin, "blade_uuid");
-        versionKey = new NamespacedKey(plugin, "data_version");
-        signatureKey = new NamespacedKey(plugin, "signature");
-        cachedKillsKey = new NamespacedKey(plugin, "cached_kills");
-        damageModifierKey = new NamespacedKey(plugin, "soulblade_damage");
+        typeKey = keys.apply("item_type");
+        idKey = keys.apply("blade_uuid");
+        versionKey = keys.apply("data_version");
+        signatureKey = keys.apply("signature");
+        cachedKillsKey = keys.apply("cached_kills");
+        damageModifierKey = keys.apply("soulblade_damage");
     }
 
     public ItemStack createHeart() {

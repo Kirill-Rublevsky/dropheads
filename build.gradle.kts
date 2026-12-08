@@ -4,7 +4,7 @@ plugins {
 }
 
 group = "io.github.kirillrublevsky"
-version = "1.0.0"
+version = "1.1.0"
 
 repositories {
     mavenCentral()
@@ -18,6 +18,8 @@ dependencies {
     implementation("org.mariadb.jdbc:mariadb-java-client:3.5.6")
     testImplementation(platform("org.junit:junit-bom:6.0.1"))
     testImplementation("org.junit.jupiter:junit-jupiter")
+    testImplementation("io.papermc.paper:paper-api:26.2.build.+")
+    testImplementation("org.mockbukkit.mockbukkit:mockbukkit-v26.2:4.117.0")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
